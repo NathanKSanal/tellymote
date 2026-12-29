@@ -223,13 +223,13 @@ function createWindow(): void {
     minWidth: 1120,
     minHeight: 720,
     show: false,
-    backgroundColor: '#07070a',
+    backgroundColor: '#e9e5db',
     title: 'TellyMote',
     icon: fs.existsSync(icon) ? icon : undefined,
     titleBarStyle: 'hidden',
     titleBarOverlay:
       process.platform === 'win32'
-        ? { color: '#07070a', symbolColor: '#e9e9f2', height: 44 }
+        ? { color: '#e9e5db', symbolColor: '#17181b', height: 44 }
         : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

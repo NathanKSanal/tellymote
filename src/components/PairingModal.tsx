@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { KeyRound, ShieldCheck, Smartphone } from 'lucide-react';
+import { KeyRound, ShieldCheck, Smartphone, Tv } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { InlineNote, Spinner } from './ui';
 
@@ -75,12 +75,14 @@ export function PairingModal() {
             transition={{ type: 'spring', stiffness: 380, damping: 32 }}
           >
             <div className="flex items-start gap-3.5">
-              <div className="grid h-10 w-10 flex-none place-items-center rounded-lg border border-[var(--accent-line)] bg-[var(--accent-soft)] text-accent">
-                {prompt.kind === 'atv' ? <KeyRound size={18} /> : <Smartphone size={18} />}
+              <div className="grid h-10 w-10 flex-none place-items-center rounded-[2px] border border-[var(--ink)] bg-[var(--accent)] text-[var(--accent-ink)]">
+                {prompt.kind === 'atv' ? <KeyRound size={18} /> : prompt.kind === 'tizen' ? <Tv size={18} /> : <Smartphone size={18} />}
               </div>
               <div className="min-w-0">
-                <div className="eyebrow mb-1">{prompt.kind === 'atv' ? 'Secure pairing' : 'Debugging authorisation'}</div>
-                <h3 id="pair-title" className="display truncate text-[19px] font-semibold text-ink">
+                <div className="eyebrow mb-1">
+                  {prompt.kind === 'atv' ? 'Secure pairing' : prompt.kind === 'tizen' ? 'Samsung allow prompt' : 'Debugging authorisation'}
+                </div>
+                <h3 id="pair-title" className="display truncate text-[20px] font-bold text-ink">
                   {prompt.deviceName}
                 </h3>
               </div>
@@ -120,7 +122,7 @@ export function PairingModal() {
                   </div>
                 )}
                 <div className="mt-4 flex items-center gap-2 text-[11px] text-faint">
-                  <ShieldCheck size={12} className="text-ok/70" />
+                  <ShieldCheck size={12} className="text-ok" />
                   The code is used once and never stored. The pairing certificate stays on this laptop.
                 </div>
                 <div className="mt-6 flex items-center justify-between">
@@ -136,17 +138,24 @@ export function PairingModal() {
             ) : (
               <>
                 <p className="mt-5 text-[12.5px] leading-relaxed text-muted">{prompt.instructions}</p>
+                {prompt.kind === 'tizen' && (
+                  <div className="mt-4 rounded-[2px] border border-[var(--line)] bg-[var(--surface-2)] p-3 text-[11.5px] leading-relaxed text-muted">
+                    Look at the TV screen and choose <span className="font-semibold text-ink">Allow</span>. The TV sends a token once; TellyMote
+                    saves it on this laptop so the prompt does not come back on every connection. If the TV asks every time, set
+                    <span className="text-ink"> Device Connection Manager → Access Notification Settings → First Time Only</span>.
+                  </div>
+                )}
                 {prompt.fingerprint && (
-                  <div className="mt-4 rounded-lg border border-[var(--line)] bg-[var(--surface-2)] p-3">
+                  <div className="mt-4 rounded-[2px] border border-[var(--line)] bg-[var(--surface-2)] p-3">
                     <div className="eyebrow mb-1.5">Key fingerprint shown on the TV</div>
-                    <div className="mono break-all text-[10.5px] leading-relaxed text-accent/90">
+                    <div className="mono break-all text-[10.5px] leading-relaxed text-ink">
                       {prompt.fingerprint.replace(/(.{8})/g, '$1 ').trim()}
                     </div>
                   </div>
                 )}
                 <div className="mt-4 flex items-center gap-2 text-[11.5px] text-muted">
                   <Spinner className="text-accent" />
-                  Waiting for you to allow debugging on the TV…
+                  {prompt.kind === 'tizen' ? 'Waiting for you to choose Allow on the Samsung TV…' : 'Waiting for you to allow debugging on the TV…'}
                 </div>
                 <div className="mt-6 flex justify-end">
                   <button type="button" className="btn" onClick={close}>

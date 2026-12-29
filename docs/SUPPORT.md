@@ -33,7 +33,7 @@ Electron's `safeStorage`; Electron provides equivalents on macOS/Linux.
 | **Xiaomi Mi TV 4A (MiTV4I, Android 9)** | ATV Remote v2 | ADB H.264 / PNG | **Verified** (remote, apps, ADB, PNG); H.264 stream verified, final paint pending |
 | Other **Android TV / Google TV** sets (Sony, TCL, Philips, Hisense, Sharp, Nvidia Shield, Chromecast with Google TV, Mi Box, emulators) | ATV Remote v2 (ports 6466/6467) | ADB (port 5555) | **Expected** — same protocols, not individually tested |
 | **Fire TV / Fire OS** | Usually no ATV Remote v2 | ADB may work | **Partial / unverified** |
-| **Samsung Tizen** | Proprietary WebSocket API on 8001/8002 | Not implemented | **Unsupported** |
+| **Samsung Tizen** (2016+ Smart TVs) | WebSocket API v2 on 8002, token after on-TV allow prompt | No capture endpoint; app launch not implemented yet | **Implemented, mock-tested** (remote + text; not yet hardware-verified) |
 | **LG webOS** | Proprietary WebSocket API on 3000 | Not implemented | **Unsupported** |
 | **Roku** (TVs and players) | ECP HTTP API on 8060 | No capture endpoint | **Implemented, mock-tested** (remote, apps, text; not yet hardware-verified) |
 | **Apple TV** | MRP / Companion Link | Not implemented | **Unsupported** |
@@ -60,8 +60,8 @@ UI work with any reachable host. They do not imply control support.
 
 Each ecosystem needs its own adapter; they are not variations of the Android TV protocol.
 
-1. **Samsung Tizen** — WebSocket, on-TV allow prompt, token persistence.
-2. **LG webOS** — WebSocket registration, on-TV prompt, client-key persistence.
-3. **Apple TV** — MRP/Companion Link, significantly more work.
+1. **LG webOS** — WebSocket registration, on-TV prompt, client-key persistence.
+2. **Apple TV** — MRP/Companion Link, significantly more work.
+3. **Samsung Tizen extras** — app list/launch over the existing 8002 channel, then check whether capture is possible at all.
 
-Until those adapters exist, the honest answer is: **Android TV / Google TV (full) and Roku (control only).**
+Until those adapters exist, the honest answer is: **Android TV / Google TV (full), Roku (control only) and Samsung Tizen (remote + text).**

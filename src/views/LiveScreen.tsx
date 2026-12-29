@@ -217,6 +217,8 @@ export function LiveScreen({ onNavigate }: { onNavigate: (view: ViewId) => void 
   const adbAuthorised = device.capabilities.adb.state === 'verified';
   const remoteReady = state.connection.remoteTransport !== 'none';
   const rokuOnly = device.protocols.includes('roku-ecp') && !device.protocols.includes('adb') && !device.protocols.includes('atv-remote-v2');
+  const tizenOnly = device.protocols.includes('tizen-remote') && !device.protocols.includes('adb') && !device.protocols.includes('atv-remote-v2');
+  const noCaptureProtocol = rokuOnly || tizenOnly;
   const isPng = transport === 'adb-png';
   const isVideo = transport === 'adb-h264';
   const statusText = feed.status === 'error' ? 'Feed problem' : feed.status === 'waiting' ? 'Waiting for frames' : active ? (paused ? 'Paused' : 'Receiving') : 'Idle';
@@ -304,7 +306,7 @@ export function LiveScreen({ onNavigate }: { onNavigate: (view: ViewId) => void 
                     {paused && <span className="chip">Paused</span>}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="mono rounded border border-[var(--line)] bg-black/80 px-1.5 py-1 text-[10px] text-ink/80">
+                    <span className="mono rounded-[2px] border border-[var(--ink)] bg-[var(--surface)]/95 px-1.5 py-1 text-[10px] font-semibold text-ink">
                       {state.metrics.width ? `${state.metrics.width}×${state.metrics.height}` : '—'} ·{' '}
                       {paused ? 0 : feed.fps || state.metrics.fps || 0} fps
                     </span>
@@ -313,13 +315,13 @@ export function LiveScreen({ onNavigate }: { onNavigate: (view: ViewId) => void 
 
                 <div className="flex items-end justify-between gap-3">
                   <div className="flex flex-wrap gap-1.5">
-                    <span className="mono rounded border border-[var(--line)] bg-black/80 px-1.5 py-1 text-[10px] text-ink/75">
+                    <span className="mono rounded-[2px] border border-[var(--ink)] bg-[var(--surface)]/95 px-1.5 py-1 text-[10px] font-semibold text-ink">
                       capture {formatMs(state.metrics.captureMs)}
                     </span>
-                    <span className="mono rounded border border-[var(--line)] bg-black/80 px-1.5 py-1 text-[10px] text-ink/75">
+                    <span className="mono rounded-[2px] border border-[var(--ink)] bg-[var(--surface)]/95 px-1.5 py-1 text-[10px] font-semibold text-ink">
                       transfer {formatMs(state.metrics.transferMs)}
                     </span>
-                    <span className="mono rounded border border-[var(--line)] bg-black/80 px-1.5 py-1 text-[10px] text-ink/75">
+                    <span className="mono rounded-[2px] border border-[var(--ink)] bg-[var(--surface)]/95 px-1.5 py-1 text-[10px] font-semibold text-ink">
                       paint {formatMs(state.metrics.renderMs)}
                     </span>
                   </div>
@@ -330,17 +332,19 @@ export function LiveScreen({ onNavigate }: { onNavigate: (view: ViewId) => void 
             {!active && (
               <div className="absolute inset-0 grid place-items-center p-8 text-center">
                 <div className="max-w-[440px]">
-                  <ConnectionDiagram active={adbAuthorised} className="mx-auto mb-1 h-[128px] w-[270px]" />
-                  <div className="text-[14.5px] font-semibold text-ink">Nothing is being mirrored</div>
-                  <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+                  <ConnectionDiagram active={adbAuthorised} className="mx-auto mb-1 h-[128px] w-[270px] text-[#8f8b81]" />
+                  <div className="display text-[19px] font-bold text-[#f5f2ea]">Nothing is being mirrored</div>
+                  <p className="mt-1.5 text-[12px] leading-relaxed text-[#b8b4a9]">
                     {rokuOnly
                       ? 'Roku ECP has no screen-capture endpoint. Remote control, apps and text still work; live view requires an Android TV with ADB enabled.'
-                      : adbAuthorised
-                        ? 'Start viewing to open a real capture session. TellyMote tries H.264 first and falls back to screenshots.'
-                        : 'Enable debugging on the TV and accept the authorisation prompt before screen viewing can start.'}
+                      : tizenOnly
+                        ? "Samsung Tizen's remote channel has no screen capture. Remote control and text still work; live view requires an Android TV with ADB enabled."
+                        : adbAuthorised
+                          ? 'Start viewing to open a real capture session. TellyMote tries H.264 first and falls back to screenshots.'
+                          : 'Enable debugging on the TV and accept the authorisation prompt before screen viewing can start.'}
                   </p>
                   <div className="mt-5 flex justify-center gap-2">
-                    {rokuOnly ? (
+                    {noCaptureProtocol ? (
                       <button type="button" className="btn btn-primary" onClick={() => onNavigate('remote')}>
                         <Radio size={14} /> Open remote
                       </button>
@@ -359,11 +363,11 @@ export function LiveScreen({ onNavigate }: { onNavigate: (view: ViewId) => void 
             )}
 
             {active && feed.status === 'waiting' && (
-              <div className="absolute inset-0 grid place-items-center bg-black/50">
+              <div className="absolute inset-0 grid place-items-center bg-black/60">
                 <div className="text-center">
-                  <Loader2 size={20} className="mx-auto animate-spin text-accent" />
-                  <div className="mt-2.5 text-[12px] font-medium text-ink">Waiting for the first frame</div>
-                  <div className="mt-1 text-[10.5px] text-muted">
+                  <Loader2 size={20} className="mx-auto animate-spin text-[#ff7a57]" />
+                  <div className="mt-2.5 text-[12px] font-medium text-[#f5f2ea]">Waiting for the first frame</div>
+                  <div className="mt-1 text-[10.5px] text-[#b8b4a9]">
                     {isVideo ? 'The TV is starting its encoder…' : 'The TV is answering the capture request…'}
                   </div>
                 </div>
@@ -371,13 +375,13 @@ export function LiveScreen({ onNavigate }: { onNavigate: (view: ViewId) => void 
             )}
 
             {active && feed.status === 'error' && (
-              <div className="absolute inset-0 grid place-items-center bg-black/70 p-6">
+              <div className="absolute inset-0 grid place-items-center bg-black/75 p-6">
                 <div className="max-w-[440px] text-center">
-                  <AlertTriangle size={22} className="mx-auto text-warn" />
-                  <div className="mt-2.5 text-[13px] font-semibold text-ink">{feed.retrying ? 'The feed is interrupted' : 'The feed stopped'}</div>
-                  <div className="mt-1.5 text-[11.5px] leading-relaxed text-muted">{feed.error ?? 'No frames arrived from the TV.'}</div>
+                  <AlertTriangle size={22} className="mx-auto text-[#e0a030]" />
+                  <div className="mt-2.5 text-[13px] font-semibold text-[#f5f2ea]">{feed.retrying ? 'The feed is interrupted' : 'The feed stopped'}</div>
+                  <div className="mt-1.5 text-[11.5px] leading-relaxed text-[#c4c0b5]">{feed.error ?? 'No frames arrived from the TV.'}</div>
                   {feed.retrying && (
-                    <div className="mt-1 text-[10.5px] text-faint">TellyMote is still polling and recovers as soon as the TV answers.</div>
+                    <div className="mt-1 text-[10.5px] text-[#9d998f]">TellyMote is still polling and recovers as soon as the TV answers.</div>
                   )}
                   <div className="mt-4 flex justify-center gap-2">
                     {isVideo && (
@@ -395,13 +399,13 @@ export function LiveScreen({ onNavigate }: { onNavigate: (view: ViewId) => void 
 
             {active && (
               <div className="absolute bottom-3 right-3 flex items-center gap-1.5">
-                <button type="button" className="icon-btn h-7 w-7 border border-[var(--line)] bg-black/80" onClick={saveFrame} aria-label="Save current frame as PNG" title="Save current frame">
+                <button type="button" className="icon-btn h-7 w-7 border border-[var(--ink)] bg-[var(--surface)]/95 text-ink" onClick={saveFrame} aria-label="Save current frame as PNG" title="Save current frame">
                   <Download size={13} />
                 </button>
-                <button type="button" className="icon-btn h-7 w-7 border border-[var(--line)] bg-black/80" onClick={() => void togglePause()} aria-label={paused ? 'Resume feed' : 'Pause feed'}>
+                <button type="button" className="icon-btn h-7 w-7 border border-[var(--ink)] bg-[var(--surface)]/95 text-ink" onClick={() => void togglePause()} aria-label={paused ? 'Resume feed' : 'Pause feed'}>
                   {paused ? <Play size={13} /> : <Pause size={13} />}
                 </button>
-                <button type="button" className="icon-btn h-7 w-7 border border-[var(--line)] bg-black/80" onClick={() => void toggleFullscreen()} aria-label="Toggle fullscreen">
+                <button type="button" className="icon-btn h-7 w-7 border border-[var(--ink)] bg-[var(--surface)]/95 text-ink" onClick={() => void toggleFullscreen()} aria-label="Toggle fullscreen">
                   {fullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
                 </button>
               </div>

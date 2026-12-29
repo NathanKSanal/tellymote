@@ -211,7 +211,7 @@ export function Devices({ onNavigate }: { onNavigate: (view: ViewId) => void }) 
                 <Search size={11} /> SSDP / UPnP search
               </div>
               <div className="flex items-center gap-2">
-                <Radar size={11} /> Direct probe of 6466 / 6467 / 5555
+                <Radar size={11} /> Direct probe of 6466 / 6467 / 5555 / 8002 / 8060
               </div>
             </div>
           </Panel>

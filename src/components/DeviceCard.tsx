@@ -49,16 +49,21 @@ export function DeviceCard({ device, onManage }: { device: DiscoveredDevice; onM
     setRenaming(true);
   };
 
-  const remoteReady = device.capabilities.remote.state === 'verified' || device.protocols.includes('atv-remote-v2') || device.protocols.includes('roku-ecp');
+  const remoteReady =
+    device.capabilities.remote.state === 'verified' ||
+    device.protocols.includes('atv-remote-v2') ||
+    device.protocols.includes('roku-ecp') ||
+    device.protocols.includes('tizen-remote');
   const adbReady = device.capabilities.adb.state === 'verified' || device.protocols.includes('adb');
   const rokuReady = device.protocols.includes('roku-ecp');
+  const tizenReady = device.protocols.includes('tizen-remote');
 
   return (
     <div className="device-card p-4" data-active={active}>
       <div className="flex items-start gap-3.5">
         <div
           className={cx(
-            'grid h-10 w-10 flex-none place-items-center rounded-lg border',
+            'grid h-10 w-10 flex-none place-items-center rounded-[2px] border',
             active
               ? 'border-[var(--accent-line)] bg-[var(--accent-soft)] text-accent'
               : 'border-[var(--line)] bg-[var(--surface-2)] text-muted',
@@ -101,7 +106,7 @@ export function DeviceCard({ device, onManage }: { device: DiscoveredDevice; onM
           {menuOpen && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} role="presentation" />
-              <div className="absolute right-0 top-8 z-20 w-40 overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--surface-2)] p-1 shadow-xl">
+              <div className="absolute right-0 top-8 z-20 w-40 overflow-hidden rounded-[2px] border border-[var(--ink)] bg-[var(--surface)] p-1 shadow-[3px_3px_0_var(--ink)]">
                 <button
                   type="button"
                   className="btn btn-ghost h-8 w-full justify-start px-2 text-[11.5px]"
@@ -111,7 +116,7 @@ export function DeviceCard({ device, onManage }: { device: DiscoveredDevice; onM
                 </button>
                 <button
                   type="button"
-                  className="btn btn-ghost h-8 w-full justify-start px-2 text-[11.5px] text-[#ffb4b4] hover:bg-bad/10"
+                  className="btn btn-ghost h-8 w-full justify-start px-2 text-[11.5px] text-bad hover:bg-bad/10"
                   onClick={() => {
                     setMenuOpen(false);
                     setConfirmForget(true);
@@ -139,12 +144,17 @@ export function DeviceCard({ device, onManage }: { device: DiscoveredDevice; onM
             <Wifi size={10} /> Roku ECP
           </span>
         )}
+        {tizenReady && (
+          <span className="chip chip-ok">
+            <Wifi size={10} /> Samsung Tizen
+          </span>
+        )}
         <CapabilityChip capability={device.capabilities.screenCapture} label="Screen" />
         <CapabilityChip capability={device.capabilities.continuousStream} label="Stream" />
       </div>
 
       {device.notes && device.notes.length > 0 && (
-        <div className="mt-3 rounded-lg border border-[var(--line-soft)] bg-[var(--surface-2)] px-2.5 py-2 text-[10.5px] leading-relaxed text-faint">
+        <div className="mt-3 rounded-[2px] border border-[var(--line-soft)] bg-[var(--surface-2)] px-2.5 py-2 text-[10.5px] leading-relaxed text-faint">
           {device.notes[0]}
         </div>
       )}

@@ -22,10 +22,10 @@ import { cx } from '../lib/format';
 import { ConfirmDialog, InlineNote, PageHeader, Panel, SectionTitle, Toggle } from '../components/ui';
 
 const ACCENTS: Array<{ id: AppSettings['accent']; name: string; color: string }> = [
-  { id: 'amber', name: 'Amber', color: '#f2b24b' },
-  { id: 'azure', name: 'Azure', color: '#5aa9ff' },
-  { id: 'violet', name: 'Violet', color: '#b18cff' },
-  { id: 'emerald', name: 'Emerald', color: '#4fd6a4' },
+  { id: 'amber', name: 'Signal', color: '#e6401c' },
+  { id: 'azure', name: 'Cobalt', color: '#1f5fa8' },
+  { id: 'violet', name: 'Violet', color: '#6a48b0' },
+  { id: 'emerald', name: 'Pine', color: '#1c7a4c' },
 ];
 
 const PROFILES: Array<{ id: PerformanceProfile['mode']; name: string; tag: string; detail: string }> = [
@@ -199,7 +199,7 @@ export function Settings() {
             <SectionTitle
               eyebrow="Appearance"
               title="Accent and interface"
-              description="The shell is a dark interface by design. Accent colour is applied immediately and persists across launches."
+              description="The shell is a paper-and-ink instrument by design. Accent colour is applied immediately and persists across launches."
               actions={<Sparkles size={15} className="text-faint" />}
             />
             <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
@@ -208,21 +208,21 @@ export function Settings() {
                   key={accent.id}
                   type="button"
                   className={cx(
-                    'flex items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors',
-                    settings.accent === accent.id ? 'border-[var(--accent-line)] bg-[var(--accent-soft)]' : 'border-[var(--line)] bg-[var(--surface-2)] hover:bg-white/[0.04]',
+                    'flex items-center gap-3 rounded-[2px] border px-3 py-2.5 text-left transition-colors',
+                    settings.accent === accent.id ? 'border-[var(--ink)] bg-[var(--accent-soft)]' : 'border-[var(--line)] bg-[var(--surface-2)] hover:border-[var(--ink)]',
                   )}
                   onClick={() => setAccent(accent.id)}
                   aria-pressed={settings.accent === accent.id}
                 >
-                  <span className="h-5 w-5 flex-none rounded-full border border-white/25" style={{ background: accent.color }} />
-                  <span className="flex-1 text-[12px] font-medium text-ink/90">{accent.name}</span>
+                  <span className="h-5 w-5 flex-none rounded-[2px] border border-[var(--ink)]" style={{ background: accent.color }} />
+                  <span className="flex-1 text-[12px] font-medium text-ink">{accent.name}</span>
                   {settings.accent === accent.id && <Check size={13} className="text-accent" />}
                 </button>
               ))}
             </div>
             <div className="mt-4 flex items-start gap-2 text-[10.5px] leading-relaxed text-faint">
               <Accessibility size={12} className="mt-0.5 flex-none" />
-              Focus outlines, reduced-motion handling and 44 px title bar controls are part of the shell. A separate light theme is not included in this build.
+              Focus outlines, reduced-motion handling and 44 px title bar controls are part of the shell. TellyMote uses a single paper-and-ink theme; the accent above changes the signal colour.
             </div>
           </Panel>
 

@@ -26,7 +26,7 @@ import type {
 } from '@shared/types';
 import { api } from '../lib/api';
 import { useApp } from '../lib/store';
-import { cx, formatBitrate, formatBytes, formatClock, formatMs, phaseLabel } from '../lib/format';
+import { cx, formatBitrate, formatBytes, formatClock, formatMs, phaseLabel, remoteTransportLongLabel } from '../lib/format';
 import { CapabilityChip, EmptyState, InlineNote, PageHeader, Panel, SectionTitle, Spinner, Stat, StatRow, Toggle } from '../components/ui';
 
 const CAPABILITY_LABELS: Record<keyof Capabilities, string> = {
@@ -186,7 +186,7 @@ export function Diagnostics() {
               <Stat
                 label="Connection"
                 value={phaseLabel(snap.connection.phase)}
-                sub={snap.connection.remoteTransport === 'atv-v2' ? 'Android TV remote v2' : snap.connection.remoteTransport === 'roku' ? 'Roku ECP' : snap.connection.remoteTransport === 'adb' ? 'ADB key fallback' : 'No remote transport'}
+                sub={remoteTransportLongLabel(snap.connection.remoteTransport)}
                 tone={snap.connection.phase === 'connected' ? 'ok' : snap.connection.phase === 'error' ? 'bad' : 'warn'}
               />
               <Stat
@@ -397,7 +397,7 @@ export function Diagnostics() {
                 </div>
                 <span className="mono text-[10px] text-faint">{logs.length} entries</span>
               </div>
-              <div ref={logRef} className="scroll-area mt-3 h-[340px] overflow-y-auto rounded-lg border border-[var(--line-soft)] bg-black/35 p-3">
+              <div ref={logRef} className="scroll-area mt-3 h-[340px] overflow-y-auto rounded-[2px] border border-[var(--line-soft)] bg-[var(--surface-2)] p-3">
                 {logs.length === 0 ? (
                   <div className="grid h-full place-items-center text-[11px] text-faint">No log entries at this level.</div>
                 ) : (

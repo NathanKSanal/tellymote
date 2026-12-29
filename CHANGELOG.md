@@ -2,6 +2,26 @@
 
 This project was previously called LumaRemote. Entries before 1.3.0 keep that name.
 
+## 1.5.0
+
+- **Samsung Tizen TV support (remote + text).** TellyMote now discovers Samsung Smart TVs (2016+,
+  SSDP `RemoteControlReceiver` target and TCP port 8002) and drives them over Samsung's own
+  WebSocket remote channel: D-pad, OK, back, home, menu, volume, mute, media keys, channel keys,
+  input/source, info, guide and long-press hold (Press/Release). The first connection opens an
+  **Allow** prompt on the TV; the issued token is stored in the encrypted vault and reused, so the
+  prompt does not come back on every connection. Text uses Samsung's `SendInputString` command.
+  Screen view and app launching are not implemented for Tizen yet — the UI says so rather than
+  pretending.
+- **New interface: "studio instrument".** A light paper-and-ink theme built around a dark remote
+  slab and one signal-orange accent; square corners, hard shadows, mono readouts, numbered sidebar
+  navigation and a heavier display face. No gradients, no glass, no glow. The remote page now leads
+  with the pad, and the live-screen overlays use paper tags so they stay readable over video.
+  Accent choices renamed to Signal, Cobalt, Violet and Pine.
+- **Under the hood:** new Tizen protocol type and transport, Samsung-aware discovery and capability
+  matrix, `ws` dependency for the TLS WebSocket client, and 8 new automated tests against a real
+  TLS WebSocket mock TV (connect/token, saved token, stale token, declined prompt, unreachable,
+  Click/Press/Release keys, text priming, disconnect).
+
 ## 1.4.0
 
 - **First launch introduces the project.** A freshly installed build opens

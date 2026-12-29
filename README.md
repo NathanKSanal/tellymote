@@ -1,6 +1,6 @@
 # TellyMote
 
-**A remote and live screen viewer for your Android TV, Google TV or Roku — from your laptop, over
+**A remote and live screen viewer for your Android TV, Google TV, Samsung Tizen TV or Roku — from your laptop, over
 your own network.** No account. No cloud relay. No telemetry.
 
 [![Download](https://img.shields.io/badge/download-latest%20release-e8a33d?style=for-the-badge)](https://github.com/NathanKSanal/tellymote/releases/latest)
@@ -56,16 +56,19 @@ time, so panels read "Not connected" and nothing is staged to look live.
 
 - **Windows 10/11 x64** for the desktop app (the verified target).
 - **Node.js 20+** and npm for the desktop build.
-- **An Android TV / Google TV or Roku device on the same subnet** for anything beyond the UI and mock tests.
+- **An Android TV / Google TV, Samsung Tizen or Roku device on the same subnet** for anything beyond the UI and mock tests.
 - No `adb.exe`, Android SDK or platform-tools are required for the desktop app — the ADB host protocol is implemented in-app.
 - **Android client build:** JDK 21, Android SDK 35, Gradle 8.14. CI installs these; see [mobile/android/README.md](mobile/android/README.md).
 
 ## Supported platforms
 
-**Android TV / Google TV (full) and Roku (control only).** For Android TV, TellyMote speaks the
-Android TV Remote Service v2 protocol (ports 6466/6467) and, optionally, ADB (port 5555). For Roku it
-uses ECP on port 8060: remote, app list, app launch and literal text, with no screen capture. It does
-**not** control Samsung Tizen, LG webOS, Apple TV, Vizio SmartCast or Hisense VIDAA devices.
+**Android TV / Google TV (full), Roku (control only) and Samsung Tizen (remote + text).** For Android
+TV, TellyMote speaks the Android TV Remote Service v2 protocol (ports 6466/6467) and, optionally, ADB
+(port 5555). For Roku it uses ECP on port 8060: remote, app list, app launch and literal text, with no
+screen capture. For Samsung Tizen (2016+ Smart TVs) it uses Samsung's WebSocket remote channel on port
+8002: the TV shows an **Allow** prompt once, TellyMote saves the issued token, and then sends keys and
+text. Samsung app launching and screen view are not implemented yet. It does **not** control LG webOS,
+Apple TV, Vizio SmartCast or Hisense VIDAA devices.
 
 Verified on a Xiaomi Mi TV 4A 43" (`MiTV4I`, Android 9). Other Android TV sets are expected to work
 but were not individually tested. See [docs/SUPPORT.md](docs/SUPPORT.md) for the full matrix and the
@@ -275,9 +278,12 @@ The smoke mode disables hardware acceleration so `capturePage()` works on GPU-le
   still to come. iOS is planned after Android.
 - **Roku has no live video.** Roku ECP supports remote keys, app list, app launch and literal text,
   but exposes no screen-capture endpoint. Live view is Android TV / Google TV only, and the Live
-  page says so when a Roku is selected.
-- **Android TV / Google TV, plus Roku control.** Samsung Tizen, LG webOS, Apple TV, Vizio and Hisense
-  VIDAA require separate protocol adapters; see [docs/SUPPORT.md](docs/SUPPORT.md).
+  page says so when a Roku or Samsung Tizen TV is selected.
+- **Samsung Tizen is remote + text only.** Samsung's remote channel (port 8002) carries no screen
+  capture and TellyMote does not implement Tizen app listing or launching yet. The first connection
+  opens an Allow prompt on the TV; if the TV is set to ask every time, change
+  *Device Connection Manager → Access Notification Settings → First Time Only*. LG webOS, Apple TV,
+  Vizio and Hisense VIDAA require separate protocol adapters; see [docs/SUPPORT.md](docs/SUPPORT.md).
 - **Unsigned build.** There is no code-signing certificate. Windows SmartScreen warns on the
   installer, and Smart App Control (if enabled) blocks unsigned launchers. The build keeps the
   packaged launcher byte-compatible with the signed Electron binary so it remains runnable locally;

@@ -183,7 +183,7 @@ export function RemoteKeyButton({
 }: KeyProps) {
   const { pressed, handlers } = useKeyPress({ keyName, disabled, longPress, guard });
   const height = size === 'lg' ? 'h-[52px]' : size === 'sm' ? 'h-9' : 'h-11';
-  const toneClass = tone === 'danger' ? 'text-[#ff9a9a]' : tone === 'accent' ? 'text-accent' : '';
+  const toneClass = tone === 'danger' ? 'text-[#ff7a66]' : tone === 'accent' ? 'text-[#ff8a6b]' : '';
 
   return (
     <button
@@ -248,12 +248,12 @@ export function RemotePad({ className }: { className?: string }) {
   return (
     <>
       <div className={cx('remote mx-auto', className)} aria-label="Virtual remote control">
-        <div className="mb-3 flex items-center justify-between gap-2 border-b border-[var(--line-soft)] pb-3">
+        <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#2e2f35] pb-3">
           <div className="min-w-0">
-            <div className="eyebrow">Remote</div>
-            <div className="mt-0.5 truncate text-[11.5px] text-ink/90">{device?.name ?? 'No display'}</div>
+            <div className="eyebrow">Remote · TM-01</div>
+            <div className="mt-0.5 truncate text-[12px] font-medium text-[var(--slab-ink)]">{device?.name ?? 'No display'}</div>
           </div>
-          <span className={cx('dot flex-none', disabled ? 'text-faint' : 'text-ok')} aria-hidden />
+          <span className={cx('dot flex-none', disabled ? 'text-[#6c6a63]' : 'text-[#4ec487]')} aria-hidden />
         </div>
 
         <div className="mb-4 flex items-center justify-between gap-2">
@@ -336,8 +336,8 @@ export function RemotePad({ className }: { className?: string }) {
           </RemoteKeyButton>
         </div>
 
-        <div className="mt-4 flex items-center justify-center gap-2 text-[10px] text-faint">
-          <Circle size={6} className="fill-current" />
+        <div className="mono mt-4 flex items-center justify-center gap-2 text-[9.5px] uppercase tracking-[0.1em] text-[var(--slab-muted)]">
+          <Circle size={6} className={cx('fill-current', disabled ? 'text-[#6c6a63]' : 'text-[#4ec487]')} />
           {state.connection.phase === 'connected' ? 'Remote service connected' : 'Connect a TV to enable the remote'}
         </div>
       </div>

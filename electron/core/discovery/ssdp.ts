@@ -28,6 +28,8 @@ const SEARCH_TARGETS = [
   'urn:schemas-upnp-org:device:MediaRenderer:1',
   'urn:dial-multiscreen-org:service:dial:1',
   'roku:ecp',
+  // Samsung Tizen TVs answer this target and advertise their remote receiver.
+  'urn:samsung.com:device:RemoteControlReceiver:1',
   'ssdp:all',
 ];
 
@@ -182,7 +184,7 @@ export async function discoverSsdp(timeoutMs = 2600, maxDescriptions = 6): Promi
   const tvish = devices.filter((device) => {
     const haystack = `${device.server} ${device.st} ${device.usn}`.toLowerCase();
     return (
-      /android|google|xiaomi|mitv|cast|bravia|roku|webos|tizen|smart-?tv|mediarenderer|dial/.test(haystack) ||
+      /android|google|xiaomi|mitv|cast|bravia|roku|webos|tizen|samsung|smart-?tv|mediarenderer|dial/.test(haystack) ||
       device.location !== null
     );
   });

@@ -1,5 +1,5 @@
 import clsx, { type ClassValue } from 'clsx';
-import type { CapabilityState, ConnectionPhase } from '@shared/types';
+import type { CapabilityState, ConnectionPhase, ConnectionState } from '@shared/types';
 
 export const cx = (...values: ClassValue[]) => clsx(values);
 
@@ -126,8 +126,34 @@ export function initials(name: string): string {
     .join('');
 }
 
-export function remoteTransportLabel(transport: 'atv-v2' | 'roku' | 'adb' | 'none'): string {
-  return transport === 'atv-v2' ? 'ATV v2' : transport === 'roku' ? 'Roku ECP' : transport === 'adb' ? 'ADB' : 'none';
+export function remoteTransportLabel(transport: ConnectionState['remoteTransport']): string {
+  switch (transport) {
+    case 'atv-v2':
+      return 'ATV v2';
+    case 'tizen':
+      return 'Tizen WSS';
+    case 'roku':
+      return 'Roku ECP';
+    case 'adb':
+      return 'ADB';
+    default:
+      return 'none';
+  }
+}
+
+export function remoteTransportLongLabel(transport: ConnectionState['remoteTransport']): string {
+  switch (transport) {
+    case 'atv-v2':
+      return 'Android TV remote v2';
+    case 'tizen':
+      return 'Samsung Tizen · port 8002';
+    case 'roku':
+      return 'Roku ECP · port 8060';
+    case 'adb':
+      return 'ADB key fallback';
+    default:
+      return 'Not connected';
+  }
 }
 
 /** Compact elapsed time for the session readout: 4m 12s, 1h 04m. */

@@ -37,10 +37,11 @@ import {
 } from './security/identity';
 import { DiscoveryService } from './discovery/discovery';
 import { primarySubnet, readWifiInfo } from './discovery/network';
-import { PORT_ADB, PORT_ATV_REMOTE, PORT_ROKU } from './discovery/discovery';
+import { PORT_ADB, PORT_ATV_REMOTE, PORT_ROKU, PORT_TIZEN_WS } from './discovery/discovery';
 import { AtvRemoteClient } from './remote/atv/client';
 import { AtvPairingSession } from './remote/atv/pairing';
 import { RokuClient } from './remote/roku/client';
+import { TizenClient, TizenError, TIZEN_WS_PORT, type TizenSessionInfo } from './remote/tizen/client';
 import { ATV_PAIRING_PORT } from './remote/atv/messages';
 import { KEY_CODES } from './remote/atv/messages';
 import { AdbClient } from './remote/adb/client';
@@ -59,6 +60,8 @@ export interface SessionDeps {
   frameServer: FrameServer;
   appInfo: AppInfo;
   emit: <K extends keyof EventMap>(channel: K, payload: EventMap[K]) => void;
+  /** Samsung Tizen remote port; defaults to 8002. Overridable for tests. */
+  tizenPort?: number;
 }
 
 const KNOWN_APPS: Record<string, string> = {
@@ -115,6 +118,12 @@ export class LumaSession {
   private atv: AtvRemoteClient | null = null;
   private adb: AdbClient | null = null;
   private roku: RokuClient | null = null;
+  private tizen: TizenClient | null = null;
+  private tizenPending: TizenClient | null = null;
+  private tizenPairingCancelled = false;
+  private tizenCommands = 0;
+  private tizenKeyRtt: number | null = null;
+  private tizenLastError: string | null = null;
   private pairing: AtvPairingSession | null = null;
   private pairingPrompt: PairingPrompt | null = null;
   private capture: CaptureService;
@@ -327,23 +336,26 @@ export class LumaSession {
     const resolved = net.isIPv4(host) ? host : await this.resolveHost(host);
     if (!resolved) throw appError('TV_NOT_FOUND', `Could not resolve ${host} on this network.`);
     const { probeHost } = await import('./discovery/probe');
-    const probe = await probeHost(resolved, [PORT_ATV_REMOTE, ATV_PAIRING_PORT, PORT_ADB, PORT_ROKU], 900);
+    const probe = await probeHost(resolved, [PORT_ATV_REMOTE, ATV_PAIRING_PORT, PORT_ADB, PORT_ROKU, PORT_TIZEN_WS], 900);
     const protocols: DiscoveredDevice['protocols'] = [];
     if (probe.open.includes(PORT_ATV_REMOTE) || probe.open.includes(ATV_PAIRING_PORT)) protocols.push('atv-remote-v2');
     if (probe.open.includes(PORT_ADB)) protocols.push('adb');
     if (probe.open.includes(PORT_ROKU)) protocols.push('roku-ecp');
+    if (probe.open.includes(PORT_TIZEN_WS)) protocols.push('tizen-remote');
     const device: DiscoveredDevice = {
       id: `host:${resolved}`,
       name: name?.trim() || `TV at ${resolved}`,
       host: resolved,
       addresses: [resolved],
       protocols,
+      manufacturer: probe.open.includes(PORT_TIZEN_WS) && !probe.open.includes(PORT_ATV_REMOTE) && !probe.open.includes(PORT_ROKU) ? 'Samsung' : undefined,
       capabilities: withRemoteSupport(
         (await import('../../shared/capabilities')).unknownCapabilities(),
         probe.open.includes(PORT_ATV_REMOTE) || probe.open.includes(ATV_PAIRING_PORT),
         probe.open.includes(PORT_ADB),
         false,
         probe.open.includes(PORT_ROKU),
+        probe.open.includes(PORT_TIZEN_WS),
       ),
       source: 'manual',
       lastSeen: Date.now(),
@@ -373,6 +385,7 @@ export class LumaSession {
     if (this.connection.deviceId === deviceId) this.disconnect();
     this.deps.registry.remove(deviceId);
     this.deps.vault.delete(`pin:${deviceId}`);
+    this.deps.vault.delete(`tizen-token:${deviceId}`);
     this.devices = this.devices.filter((d) => d.id !== deviceId);
     this.deps.emit('devices:changed', this.devices);
     this.deps.emit('toast', { kind: 'info', title: 'Device forgotten', message: 'Saved pairing information was removed.' });
@@ -473,22 +486,39 @@ export class LumaSession {
       reconnectAttempt: this.reconnectAttempt,
     });
 
-    const atvOutcome = await this.tryRemote(device, options.autoPair !== false);
-    if (atvOutcome === 'pairing') return this.connection;
-    if (this.intentionalClose) return this.abandonConnect();
+    const hasAtv = device.protocols.includes('atv-remote-v2');
+    const hasTizen = device.protocols.includes('tizen-remote');
+    const hasRoku = device.protocols.includes('roku-ecp');
+    const hasAdb = device.protocols.includes('adb');
+
+    // Only probe protocols the device actually advertised, except when nothing
+    // specific was found: then try the native Android TV remote as before.
+    let atvOutcome: 'connected' | 'pairing' | 'unavailable' = 'unavailable';
+    if (hasAtv || (!hasTizen && !hasRoku && !hasAdb)) {
+      atvOutcome = await this.tryRemote(device, options.autoPair !== false);
+      if (atvOutcome === 'pairing') return this.connection;
+      if (this.intentionalClose) return this.abandonConnect();
+    }
+
+    let tizenOutcome: 'connected' | 'pairing' | 'unavailable' = 'unavailable';
+    if (atvOutcome !== 'connected' && hasTizen) {
+      tizenOutcome = await this.tryTizen(device, options.autoPair !== false);
+      if (tizenOutcome === 'pairing') return this.connection;
+      if (this.intentionalClose) return this.abandonConnect();
+    }
 
     let adbOk = false;
-    if (device.protocols.includes('adb') || (atvOutcome === 'unavailable' && !device.protocols.includes('roku-ecp'))) {
+    if (hasAdb || (atvOutcome === 'unavailable' && tizenOutcome === 'unavailable' && !hasRoku && !hasTizen)) {
       adbOk = await this.tryAdb(device);
     }
 
     let rokuOk = false;
-    if (atvOutcome !== 'connected' && !adbOk && device.protocols.includes('roku-ecp')) {
+    if (atvOutcome !== 'connected' && tizenOutcome !== 'connected' && !adbOk && hasRoku) {
       rokuOk = await this.tryRoku(device);
     }
     if (this.intentionalClose) return this.abandonConnect();
 
-    if (atvOutcome !== 'connected' && !adbOk && !rokuOk) {
+    if (atvOutcome !== 'connected' && tizenOutcome !== 'connected' && !adbOk && !rokuOk) {
       const error = this.connection.error ?? appError('REMOTE_UNAVAILABLE', 'No supported control protocol accepted the connection.');
       this.setPhase('error', { error });
       throw error;
@@ -604,6 +634,144 @@ export class LumaSession {
       this.deps.log.warn('remote', 'Roku ECP unavailable.', { detail: (err as Error).message });
       return false;
     }
+  }
+
+  // ---------------------------------------------------------------- Samsung Tizen
+
+  private tizenTokenKey(deviceId: string): string {
+    return `tizen-token:${deviceId}`;
+  }
+
+  private tizenError(err: unknown): AppError {
+    const message = err instanceof Error ? err.message : String(err);
+    const code = err instanceof TizenError ? err.code : 'REMOTE_UNAVAILABLE';
+    switch (code) {
+      case 'PAIRING_TIMEOUT':
+        return appError('PAIRING_TIMEOUT', message);
+      case 'PAIRING_REJECTED':
+      case 'TOKEN_REJECTED':
+        return appError('PAIRING_REJECTED', message);
+      case 'UNREACHABLE':
+        return appError('UNREACHABLE', message);
+      default:
+        return appError('REMOTE_UNAVAILABLE', message);
+    }
+  }
+
+  private async tryTizen(device: DiscoveredDevice, autoPair: boolean): Promise<'connected' | 'pairing' | 'unavailable'> {
+    const token = this.deps.vault.get(this.tizenTokenKey(device.id)) || null;
+    if (!token) {
+      if (!autoPair) {
+        this.connection = {
+          ...this.connection,
+          error: appError('PAIRING_REQUIRED', 'This laptop has not been allowed on the Samsung TV yet. Connect to send the allow prompt.'),
+        };
+        return 'unavailable';
+      }
+      this.beginTizenPairing(device);
+      return 'pairing';
+    }
+    const client = new TizenClient(device.host, this.deps.tizenPort ?? TIZEN_WS_PORT);
+    try {
+      const info = await client.connect({ token });
+      if (info.token && info.token !== token) this.deps.vault.set(this.tizenTokenKey(device.id), info.token);
+      this.attachTizen(client, device, info);
+      return 'connected';
+    } catch (err) {
+      client.close();
+      const mapped = this.tizenError(err);
+      if (err instanceof TizenError && err.code === 'TOKEN_REJECTED') {
+        // The TV forgot this laptop (or its device list was cleared). Ask once more.
+        this.deps.vault.delete(this.tizenTokenKey(device.id));
+        this.deps.log.info('pairing', 'Samsung TV did not accept the saved permission; requesting a new allow prompt.');
+        if (!autoPair) {
+          this.connection = { ...this.connection, error: mapped };
+          return 'unavailable';
+        }
+        this.beginTizenPairing(device);
+        return 'pairing';
+      }
+      this.tizenLastError = mapped.message;
+      this.deps.log.warn('remote', 'Samsung Tizen remote channel unavailable.', { code: mapped.code, detail: mapped.detail });
+      this.connection = { ...this.connection, error: mapped };
+      return 'unavailable';
+    }
+  }
+
+  /** Opens the TV's allow prompt and waits (in the background) for the owner to accept. */
+  private beginTizenPairing(device: DiscoveredDevice): void {
+    this.tizenPairingCancelled = false;
+    this.tizenPending?.close();
+    const client = new TizenClient(device.host, this.deps.tizenPort ?? TIZEN_WS_PORT);
+    this.tizenPending = client;
+    this.setPhase('pairing');
+    this.pairingPrompt = {
+      deviceId: device.id,
+      deviceName: device.name,
+      kind: 'tizen',
+      codeLength: 0,
+      instructions: 'An “Allow” prompt is showing on the Samsung TV. Choose Allow so this laptop can control it.',
+      startedAt: Date.now(),
+    };
+    this.deps.emit('pairing:prompt', this.pairingPrompt);
+    this.deps.log.info('pairing', 'Samsung Tizen allow prompt requested.', { host: device.host });
+
+    client
+      .connect({ token: null, allowTimeoutMs: 90_000 })
+      .then((info) => {
+        if (this.tizenPairingCancelled || this.tizenPending !== client) {
+          client.close();
+          return;
+        }
+        this.tizenPending = null;
+        this.pairingPrompt = null;
+        this.deps.emit('pairing:prompt', null);
+        if (info.token) this.deps.vault.set(this.tizenTokenKey(device.id), info.token);
+        // Reconnect through the normal path so the live channel is the one wired to session events.
+        client.close();
+        this.deps.log.info('pairing', 'Samsung TV allowed this laptop.', { tokenIssued: Boolean(info.token) });
+        this.deps.emit('toast', { kind: 'success', title: 'Samsung TV allowed', message: 'Connecting to the remote channel…' });
+        void this.connect(device.id, { autoPair: false }).catch((err: unknown) => {
+          const mapped = toAppError(err);
+          this.setPhase('error', { error: mapped });
+        });
+      })
+      .catch((err: unknown) => {
+        const wasCurrent = this.tizenPending === client;
+        if (wasCurrent) this.tizenPending = null;
+        if (!wasCurrent || this.tizenPairingCancelled) return;
+        const mapped = this.tizenError(err);
+        this.pairingPrompt = null;
+        this.deps.emit('pairing:prompt', null);
+        this.tizenLastError = mapped.message;
+        this.deps.log.error('pairing', 'Samsung TV allow prompt was not accepted.', { code: mapped.code, detail: mapped.detail });
+        this.setPhase('error', { error: mapped });
+      });
+  }
+
+  private attachTizen(client: TizenClient, device: DiscoveredDevice, info: TizenSessionInfo): void {
+    this.tizen = client;
+    if (info.model) this.updateDeviceModel(device, info.model, 'Samsung');
+    else if (!device.manufacturer) this.updateDeviceModel(device, device.model ?? '', 'Samsung');
+    this.markCapability(device, 'remote', 'verified', 'Samsung Tizen remote channel is active (port 8002).');
+    this.markCapability(device, 'volume', 'verified', 'Volume keys are sent over the Tizen remote channel.');
+    this.markCapability(device, 'mediaTransport', 'verified', 'Media keys are sent over the Tizen remote channel.');
+    this.markCapability(device, 'screenCapture', 'unsupported', "Samsung Tizen's remote channel cannot capture the screen.");
+    this.connection = { ...this.connection, remoteTransport: 'tizen', error: null };
+    this.tizenLastError = null;
+    this.pairingPrompt = null;
+    this.deps.emit('pairing:prompt', null);
+    client.on('disconnected', () => {
+      if (this.intentionalClose || this.tizen !== client) return;
+      this.deps.log.warn('remote', 'Samsung TV closed the remote channel.');
+      this.tizen = null;
+      this.setPhase('disconnected', { remoteTransport: 'none', error: appError('NETWORK_LOST', 'The Samsung TV closed the remote channel.') });
+      this.scheduleReconnect(device);
+    });
+    this.deps.log.info('remote', 'Samsung Tizen remote session established.', {
+      device: info.deviceName ?? device.name,
+      tokenIssued: Boolean(info.token),
+    });
   }
 
   private async connectAdb(device: DiscoveredDevice): Promise<AdbClient | null> {
@@ -804,6 +972,12 @@ export class LumaSession {
   cancelPairing(): void {
     this.pairing?.cancel();
     this.pairing = null;
+    if (this.tizenPending) {
+      this.tizenPairingCancelled = true;
+      this.tizenPending.close();
+      this.tizenPending = null;
+      this.deps.log.info('pairing', 'Samsung allow prompt cancelled.');
+    }
     this.pairingPrompt = null;
     this.deps.emit('pairing:prompt', null);
     if (this.connection.phase === 'pairing') this.setPhase('disconnected');
@@ -843,6 +1017,15 @@ export class LumaSession {
       this.capture.setAdb(null);
     }
     this.roku = null;
+    if (this.tizenPending) {
+      this.tizenPairingCancelled = true;
+      this.tizenPending.close();
+      this.tizenPending = null;
+    }
+    if (this.tizen) {
+      this.tizen.close();
+      this.tizen = null;
+    }
   }
 
   private clearReconnectTimer(): void {
@@ -901,6 +1084,18 @@ export class LumaSession {
             : undefined,
       };
     }
+    if (this.tizen?.isConnected) {
+      try {
+        const result = this.tizen.key(key, action);
+        this.tizenCommands += 1;
+        this.tizenKeyRtt = result.rttMs;
+        return { ok: true, rttMs: result.rttMs, transport: 'tizen', note: result.note };
+      } catch (err) {
+        const mapped = this.tizenError(err);
+        this.tizenLastError = mapped.message;
+        throw mapped;
+      }
+    }
     if (this.roku) {
       // ECP and ADB have no key-down/key-up split, so a release must not fire a
       // second press: the remote pad sends 'down' then 'up' for every hold.
@@ -921,6 +1116,23 @@ export class LumaSession {
   async sendText(text: string): Promise<CommandResult> {
     if (!text) throw appError('INVALID_INPUT', 'Nothing to type.');
     if (text.length > 500) throw appError('INVALID_INPUT', 'Text is limited to 500 characters per send.');
+    if (!this.adb?.isOpen && this.tizen?.isConnected) {
+      try {
+        const result = this.tizen.text(text);
+        this.tizenCommands += 1;
+        this.tizenKeyRtt = result.rttMs;
+        return {
+          ok: true,
+          rttMs: result.rttMs,
+          transport: 'tizen',
+          note: 'Samsung text input works in some fields but not all; if nothing appears, use the on-screen keyboard.',
+        };
+      } catch (err) {
+        const mapped = this.tizenError(err);
+        this.tizenLastError = mapped.message;
+        throw mapped;
+      }
+    }
     if (!this.adb?.isOpen && this.roku) {
       const started = performance.now();
       const result = await this.roku.text(text);
@@ -954,6 +1166,9 @@ export class LumaSession {
 
   async listApps(): Promise<AppEntry[]> {
     if (!this.adb?.isOpen && this.roku) return this.roku.apps();
+    if (!this.adb?.isOpen && this.tizen) {
+      throw appError('UNSUPPORTED_COMMAND', 'The app list is not implemented for Samsung Tizen yet. The remote pad and text entry work.');
+    }
     if (!this.adb?.isOpen) throw appError('UNSUPPORTED_COMMAND', 'The app list needs an authorised debugging connection.');
     const raw = await this.adb.execText('pm list packages', 12000);
     const installed = new Set(
@@ -979,6 +1194,9 @@ export class LumaSession {
       const started = performance.now();
       await this.roku.launch(packageName);
       return { ok: true, rttMs: Math.round(performance.now() - started), transport: 'roku' };
+    }
+    if (!this.adb?.isOpen && this.tizen) {
+      throw appError('UNSUPPORTED_COMMAND', 'Launching apps on Samsung Tizen is not implemented yet. The remote pad and text entry work.');
     }
     if (!this.adb?.isOpen) {
       throw appError('UNSUPPORTED_COMMAND', 'Launching by package needs debugging enabled. Try a favourite deep link instead.');
@@ -1308,8 +1526,9 @@ export class LumaSession {
     const device = this.activeDevice();
     const wifi = await readWifiInfo();
     const subnet = primarySubnet();
-    const rtt = this.atv?.rttMs ?? null;
+    const rtt = this.atv?.rttMs ?? this.tizenKeyRtt;
     const adb = this.adb;
+    const transport = this.connection.remoteTransport;
     const checks: DiagnosticCheck[] = [];
     checks.push({
       id: 'lan',
@@ -1330,14 +1549,18 @@ export class LumaSession {
     checks.push({
       id: 'remote',
       label: 'Remote service',
-      status: this.connection.remoteTransport === 'atv-v2' ? 'pass' : this.connection.remoteTransport === 'adb' ? 'warn' : 'fail',
+      status: transport === 'atv-v2' || transport === 'tizen' || transport === 'roku' ? 'pass' : transport === 'adb' ? 'warn' : 'fail',
       detail:
-        this.connection.remoteTransport === 'atv-v2'
+        transport === 'atv-v2'
           ? `Android TV Remote v2 connected${rtt ? `, RTT ${Math.round(rtt)} ms` : ''}.`
-          : this.connection.remoteTransport === 'adb'
-            ? 'Using ADB key events (slower than the native remote service).'
-            : 'Not connected.',
-      hint: this.connection.remoteTransport === 'none' ? 'Pair the TV, or enable network remote in the TV settings.' : undefined,
+          : transport === 'tizen'
+            ? `Samsung Tizen remote channel connected (port 8002)${rtt ? `, key send ${Math.round(rtt)} ms` : ''}.`
+            : transport === 'roku'
+              ? 'Roku ECP connected (port 8060).'
+              : transport === 'adb'
+                ? 'Using ADB key events (slower than the native remote service).'
+                : 'Not connected.',
+      hint: transport === 'none' ? 'Pair the TV, or enable network remote in the TV settings.' : undefined,
     });
     checks.push({
       id: 'adb',
@@ -1392,10 +1615,10 @@ export class LumaSession {
       connection: this.connection,
       capture: this.capture.getMetrics(),
       remote: {
-        transport: this.connection.remoteTransport,
+        transport,
         keyRttMs: rtt === null ? null : Math.round(rtt),
-        lastError: this.atv?.lastError ?? this.connection.error?.message ?? null,
-        commandsSent: this.atv?.commandsSent ?? 0,
+        lastError: this.atv?.lastError ?? this.tizenLastError ?? this.connection.error?.message ?? null,
+        commandsSent: this.atv?.commandsSent ?? this.tizenCommands,
       },
       adb: {
         present: Boolean(adb?.isOpen),

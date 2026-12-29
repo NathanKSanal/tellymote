@@ -91,7 +91,7 @@ export function Apps() {
           <EmptyState
             icon={<Terminal size={22} />}
             title="The app list needs a supported connection"
-            body="Android TV needs an authorised ADB connection for pm list packages / monkey. Roku uses its ECP app list and launch endpoints. Key control works without either."
+            body="Android TV needs an authorised ADB connection for pm list packages / monkey. Roku uses its ECP app list and launch endpoints. Samsung Tizen app launching is not implemented yet — its remote pad and text entry work without this."
             action={
               <div className="flex gap-2">
                 <button type="button" className="btn btn-primary" onClick={() => device && void actions.connect(device.id)}>
@@ -140,9 +140,9 @@ export function Apps() {
                 {filtered.map((app) => {
                   const favourite = favourites.includes(app.packageName);
                   return (
-                    <div key={app.packageName} className="group flex items-center gap-3 rounded-lg border border-[var(--line)] bg-white/[0.022] p-3 transition-colors hover:border-white/[0.13] hover:bg-white/[0.04]">
+                    <div key={app.packageName} className="group flex items-center gap-3 rounded-[2px] border border-[var(--line)] bg-[var(--surface-2)] p-3 transition-colors hover:border-[var(--ink)] hover:bg-[var(--surface)]">
                       <div
-                        className="grid h-10 w-10 flex-none place-items-center rounded-lg text-[13px] font-semibold text-white/90"
+                        className="grid h-10 w-10 flex-none place-items-center rounded-[2px] text-[13px] font-semibold text-white/95"
                         style={{ background: gradientFor(app.packageName) }}
                       >
                         {app.label.slice(0, 1).toUpperCase()}
@@ -194,7 +194,7 @@ export function Apps() {
                   <button
                     key={pkg}
                     type="button"
-                    className="flex w-full items-center gap-2 rounded-lg border border-[var(--line-soft)] bg-[var(--surface-2)] px-2.5 py-2 text-left hover:bg-[#1c2028]"
+                    className="flex w-full items-center gap-2 rounded-[2px] border border-[var(--line-soft)] bg-[var(--surface-2)] px-2.5 py-2 text-left hover:border-[var(--ink)] hover:bg-[var(--surface-3)]"
                     onClick={() => void actions.launchApp(pkg)}
                   >
                     <span className="h-2 w-2 rounded-full" style={{ background: gradientFor(pkg) }} />
@@ -224,5 +224,5 @@ function gradientFor(seed: string): string {
   let hash = 0;
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
   const hue = hash % 360;
-  return `linear-gradient(140deg, hsl(${hue} 48% 34%), hsl(${(hue + 42) % 360} 42% 22%))`;
+  return `hsl(${hue} 34% 32%)`;
 }

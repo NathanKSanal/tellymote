@@ -103,7 +103,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (view: ViewId) => void }
               {device?.simulated && <span className="chip chip-warn">Simulated device</span>}
             </div>
 
-            <h2 className="display mt-3.5 truncate text-[30px] font-semibold leading-[1.05] text-ink">
+            <h2 className="display mt-3.5 truncate text-[36px] font-bold leading-[0.98] tracking-[-0.025em] text-ink">
               {device?.name ?? 'No display yet'}
             </h2>
 
@@ -112,7 +112,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (view: ViewId) => void }
                 <>
                   <span className="mono">{shortHost(device.host)}</span>
                   <span className="text-[var(--line)]">/</span>
-                  <span>{[device.manufacturer, device.model].filter(Boolean).join(' ') || 'Android TV'}</span>
+                  <span>{[device.manufacturer, device.model].filter(Boolean).join(' ') || 'TV'}</span>
                   {device.firmware && (
                     <>
                       <span className="text-[var(--line)]">/</span>
@@ -235,23 +235,27 @@ export function Dashboard({ onNavigate }: { onNavigate: (view: ViewId) => void }
               value={
                 state.connection.remoteTransport === 'atv-v2'
                   ? 'Native'
-                  : state.connection.remoteTransport === 'roku'
-                    ? 'Roku'
-                    : state.connection.remoteTransport === 'adb'
-                      ? 'ADB'
-                      : '—'
+                  : state.connection.remoteTransport === 'tizen'
+                    ? 'Tizen'
+                    : state.connection.remoteTransport === 'roku'
+                      ? 'Roku'
+                      : state.connection.remoteTransport === 'adb'
+                        ? 'ADB'
+                        : '—'
               }
               sub={
                 state.connection.remoteTransport === 'atv-v2'
                   ? 'Authenticated TLS'
-                  : state.connection.remoteTransport === 'roku'
-                    ? 'HTTP ECP, no auth'
-                    : state.connection.remoteTransport === 'adb'
-                      ? 'Fallback key events'
-                      : 'Not connected'
+                  : state.connection.remoteTransport === 'tizen'
+                    ? 'WSS 8002, token'
+                    : state.connection.remoteTransport === 'roku'
+                      ? 'HTTP ECP, no auth'
+                      : state.connection.remoteTransport === 'adb'
+                        ? 'Fallback key events'
+                        : 'Not connected'
               }
               tone={
-                state.connection.remoteTransport === 'atv-v2' || state.connection.remoteTransport === 'roku'
+                state.connection.remoteTransport === 'atv-v2' || state.connection.remoteTransport === 'tizen' || state.connection.remoteTransport === 'roku'
                   ? 'ok'
                   : state.connection.remoteTransport === 'adb'
                     ? 'warn'
@@ -266,7 +270,9 @@ export function Dashboard({ onNavigate }: { onNavigate: (view: ViewId) => void }
                   ? state.connection.captureTransport === 'adb-h264'
                     ? 'Continuous H.264'
                     : 'Screenshot polling'
-                  : 'Needs debugging'
+                  : device?.capabilities.screenCapture.state === 'unsupported'
+                    ? 'Not supported on this TV'
+                    : 'Needs debugging'
               }
               tone={state.connection.captureTransport === 'adb-png' ? 'warn' : captureActive ? 'ok' : undefined}
             />
@@ -355,7 +361,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (view: ViewId) => void }
                   <button
                     key={item.key}
                     type="button"
-                    className="group flex h-[62px] flex-col items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-2)] text-muted transition-colors hover:border-[var(--line)] hover:bg-[#1c2028] hover:text-ink disabled:opacity-35"
+                    className="group flex h-[62px] flex-col items-center justify-center gap-1.5 rounded-[2px] border border-[var(--line)] bg-[var(--surface-2)] text-muted transition-colors hover:border-[var(--ink)] hover:bg-[var(--surface)] hover:text-ink disabled:opacity-35"
                     disabled={!remoteReady}
                     onClick={() => void actions.key(item.key)}
                   >
@@ -380,7 +386,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (view: ViewId) => void }
                 CAP_KEYS.map(([key, label]) => {
                   const capability = device.capabilities[key];
                   return (
-                    <div key={key} className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-white/[0.03]">
+                    <div key={key} className="-mx-2 flex items-center justify-between gap-3 rounded-[2px] px-2 py-2.5 transition-colors hover:bg-[var(--surface-2)]">
                       <span className="text-[12px] text-muted">{label}</span>
                       <CapabilityChip capability={capability} />
                     </div>
@@ -409,7 +415,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (view: ViewId) => void }
               <ChecklistRow
                 done={state.connection.remoteTransport !== 'none'}
                 title="Remote service paired"
-                detail={state.connection.remoteTransport !== 'none' ? 'Authenticated session established.' : 'Pair once and confirm the code on the TV.'}
+                detail={state.connection.remoteTransport !== 'none' ? 'Remote session established.' : 'Connect once and confirm the prompt on the TV.'}
                 icon={<ShieldCheck size={14} />}
               />
               <ChecklistRow
@@ -431,7 +437,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (view: ViewId) => void }
           <EmptyState
             icon={<Tv size={22} />}
             title="No display selected"
-            body="TellyMote looks for Android TV devices with mDNS, SSDP and a direct port probe. You can also enter the TV's IP address."
+            body="TellyMote looks for Android TV, Samsung Tizen and Roku devices with mDNS, SSDP and a direct port probe. You can also enter the TV's IP address."
             action={
               <div className="flex gap-2">
                 <button type="button" className="btn btn-primary" onClick={() => onNavigate('devices')}>
@@ -459,8 +465,8 @@ function ChecklistRow({ done, title, detail, icon }: { done: boolean; title: str
     <div className="flex items-start gap-3">
       <div
         className={cx(
-          'mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-full border',
-          done ? 'border-ok/30 bg-ok/10 text-ok' : 'border-[var(--line)] bg-[var(--surface-2)] text-faint',
+          'mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-[2px] border',
+          done ? 'border-ok bg-ok/10 text-ok' : 'border-[var(--line)] bg-[var(--surface-2)] text-faint',
         )}
       >
         {done ? <Check size={12} /> : icon}

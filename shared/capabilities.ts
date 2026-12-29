@@ -32,7 +32,14 @@ export function unknownCapabilities(): Capabilities {
   };
 }
 
-export function withRemoteSupport(base: Capabilities, atvOpen: boolean, adbOpen: boolean, castOpen: boolean, rokuOpen = false): Capabilities {
+export function withRemoteSupport(
+  base: Capabilities,
+  atvOpen: boolean,
+  adbOpen: boolean,
+  castOpen: boolean,
+  rokuOpen = false,
+  tizenOpen = false,
+): Capabilities {
   const next: Capabilities = structuredClone(base);
   if (atvOpen) {
     next.remote = cap('supported', 'Android TV Remote Service v2 answered on TCP 6466 (pairing on 6467).', 'protocol');
@@ -69,7 +76,23 @@ export function withRemoteSupport(base: Capabilities, atvOpen: boolean, adbOpen:
     next.screenCapture = cap('unsupported', 'Roku ECP exposes no screen capture.');
     next.audioCapture = cap('unsupported', 'Roku ECP carries no display audio.');
   }
-  if (!atvOpen && !rokuOpen && castOpen) {
+  if (tizenOpen) {
+    next.remote = cap('supported', 'Samsung Tizen remote channel answered on TCP 8002 (WebSocket).', 'protocol');
+    next.keyboardText = cap('conditional', 'Text uses Samsung SendInputString over the remote channel; some fields ignore it.', 'protocol');
+    next.power = cap('conditional', 'Sends KEY_POWER. Some Samsung sets only sleep, or need Wake-on-LAN to wake.', 'protocol');
+    next.volume = cap('supported', 'Volume keys over the Tizen remote channel.', 'protocol');
+    next.mute = cap('supported', 'Mute key over the Tizen remote channel.', 'protocol');
+    next.mediaTransport = cap('supported', 'Play, rewind and fast-forward keys; Samsung has no single play/pause key.', 'protocol');
+    next.channelKeys = cap('supported', 'Channel up/down key codes.', 'protocol');
+    next.appLaunch = cap('unsupported', 'App launching on Samsung Tizen is not implemented yet.');
+    next.appList = cap('unsupported', 'The app list on Samsung Tizen is not implemented yet.');
+    next.inputSelection = cap('supported', 'Source key (KEY_SOURCE) over the remote channel.', 'protocol');
+    next.settingsKey = cap('supported', 'Menu key (KEY_MENU) opens the TV menu where settings live.', 'protocol');
+    next.screenCapture = cap('unsupported', "Samsung Tizen's remote channel cannot capture the screen.");
+    next.continuousStream = cap('unsupported', "Samsung Tizen's remote channel carries no video.");
+    next.audioCapture = cap('unsupported', 'The Tizen remote channel carries no display audio.');
+  }
+  if (!atvOpen && !rokuOpen && !tizenOpen && castOpen) {
     next.remote = cap(
       'unsupported',
       'Only Google Cast was found. Casting cannot control or mirror the TV display.',
@@ -77,7 +100,7 @@ export function withRemoteSupport(base: Capabilities, atvOpen: boolean, adbOpen:
     );
     next.screenCapture = cap('unsupported', 'Cast receivers do not expose the TV display.', 'protocol');
   }
-  if (!atvOpen && !adbOpen && next.remote.state === 'unknown') {
+  if (!atvOpen && !adbOpen && !rokuOpen && !tizenOpen && next.remote.state === 'unknown') {
     next.remote = cap('unsupported', 'No supported control protocol answered.', 'protocol');
   }
   return next;

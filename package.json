@@ -1,8 +1,8 @@
 {
   "name": "tellymote",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
-  "description": "TellyMote - local-network remote and live screen viewer for Android TV / Google TV, plus Roku control. No cloud.",
+  "description": "TellyMote - local-network remote and live screen viewer for Android TV / Google TV, plus Roku and Samsung Tizen remote control. No cloud.",
   "main": "dist-electron/main.cjs",
   "author": "TellyMote contributors",
   "license": "SEE LICENSE IN LICENSE",
@@ -26,7 +26,8 @@
     "lucide-react": "^0.548.0",
     "node-forge": "^1.4.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -34,6 +35,7 @@
     "@types/node-forge": "^1.3.14",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^5.1.0",
     "electron": "^44.9.1",
     "electron-builder": "^26.0.12",
@@ -104,6 +106,8 @@
   "keywords": [
     "android-tv",
     "google-tv",
+    "samsung-tv",
+    "tizen",
     "remote-control",
     "adb",
     "webcodecs",

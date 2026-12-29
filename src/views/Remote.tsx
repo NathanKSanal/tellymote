@@ -23,7 +23,7 @@ import type { RemoteKey } from '@shared/types';
 import type { ViewId } from '../App';
 import { useApp, useDisplayDevice } from '../lib/store';
 import { api } from '../lib/api';
-import { cx, formatMs, remoteTransportLabel, shortHost } from '../lib/format';
+import { cx, formatMs, remoteTransportLabel, remoteTransportLongLabel, shortHost } from '../lib/format';
 import { RemotePad } from '../components/RemotePad';
 import { ConfirmDialog, EmptyState, InlineNote, KeyValue, PageHeader, Panel, SectionTitle, Toggle } from '../components/ui';
 
@@ -49,7 +49,9 @@ export function Remote({ onNavigate }: { onNavigate: (view: ViewId) => void }) {
   const isActive = Boolean(device && state.connection.deviceId === device.id);
   const remoteReady = state.connection.remoteTransport !== 'none';
   const rokuReady = state.connection.remoteTransport === 'roku';
-  const textReady = device?.capabilities.adb.state === 'verified' || rokuReady;
+  const tizenReady = state.connection.remoteTransport === 'tizen';
+  const textReady = device?.capabilities.adb.state === 'verified' || rokuReady || tizenReady;
+  const appLaunchReady = device?.capabilities.adb.state === 'verified' || rokuReady;
 
   const keyBindings = useMemo(() => {
     const map = new Map<string, RemoteKey>();
@@ -124,12 +126,12 @@ export function Remote({ onNavigate }: { onNavigate: (view: ViewId) => void }) {
       <PageHeader
         eyebrow="Remote"
         title="Control"
-        description={`${shortHost(device.host)} · ${[device.manufacturer, device.model].filter(Boolean).join(' ') || 'Android TV'}`}
+        description={`${shortHost(device.host)} · ${[device.manufacturer, device.model].filter(Boolean).join(' ') || 'TV'}`}
         actions={
           <>
             <span className={cx('chip', remoteReady ? 'chip-ok' : 'chip-bad')}>
               <span className="dot" />
-              {state.connection.remoteTransport === 'atv-v2' ? 'Android TV remote v2' : state.connection.remoteTransport === 'roku' ? 'Roku ECP' : state.connection.remoteTransport === 'adb' ? 'ADB key fallback' : 'Not connected'}
+              {remoteTransportLongLabel(state.connection.remoteTransport)}
             </span>
             {link?.rttMs != null && <span className="chip mono">RTT {formatMs(link.rttMs)}</span>}
             <button type="button" className="btn" onClick={() => onNavigate('apps')}>
@@ -143,8 +145,8 @@ export function Remote({ onNavigate }: { onNavigate: (view: ViewId) => void }) {
         <div className="mb-4">
           <InlineNote tone="warn" title={`${shortHost(device.host)} is saved but not connected`}>
             <span className="block">
-              Connect to send keys. Pairing is already stored on this laptop, so this is one click — no code needed
-              unless the TV forgot it.
+              Connect to send keys. If the TV shows an allow prompt for TellyMote, choose Allow once — the token is
+              saved on this laptop after that.
             </span>
             <button type="button" className="btn btn-primary mt-2 h-8" onClick={() => void actions.connect(device.id)}>
               <Radio size={13} /> Connect to {shortHost(device.host)}
@@ -153,7 +155,7 @@ export function Remote({ onNavigate }: { onNavigate: (view: ViewId) => void }) {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
         <div className="space-y-4 lg:sticky lg:top-2 lg:self-start">
           <RemotePad />
           <Panel className="p-4">
@@ -193,7 +195,15 @@ export function Remote({ onNavigate }: { onNavigate: (view: ViewId) => void }) {
 
           <div className="grid gap-4 xl:grid-cols-2">
             <Panel className="flex flex-col p-5">
-              <SectionTitle eyebrow="Text entry" title="Send text to the TV" description="Requires an authorised debugging connection." />
+              <SectionTitle
+                eyebrow="Text entry"
+                title="Send text to the TV"
+                description={
+                  tizenReady
+                    ? 'Text travels over the Samsung remote channel. Some fields still need the on-screen keyboard.'
+                    : 'Requires an authorised debugging connection.'
+                }
+              />
               <textarea
                 className="field mt-3 min-h-[92px] flex-1 resize-none py-2.5"
                 placeholder={textReady ? 'Type something and send it to the focused field on the TV…' : 'Debugging is not authorised'}
@@ -209,29 +219,38 @@ export function Remote({ onNavigate }: { onNavigate: (view: ViewId) => void }) {
                 }}
               />
               <div className="mt-2 flex items-center justify-between">
-                <span className="text-[10px] text-faint">{text.length}/500 · ASCII only</span>
+                <span className="text-[10px] text-faint">{tizenReady ? `${text.length}/500 · UTF-8` : `${text.length}/500 · ASCII only`}</span>
                 <button type="button" className="btn btn-primary h-8" onClick={() => void sendText()} disabled={!text.trim() || sending || !textReady}>
                   <Send size={13} /> {sending ? 'Sending…' : 'Send'}
                 </button>
               </div>
               {!textReady && (
                 <div className="mt-3 text-[10.5px] leading-relaxed text-faint">
-                  Android TV text entry needs ADB debugging. Roku accepts literal keys (Lit_) over ECP. Both are ASCII-only.
+                  Android TV text entry needs ADB debugging. Roku accepts literal keys (Lit_) over ECP, Samsung accepts text over its remote
+                  channel. Android and Roku are ASCII-only.
                 </div>
               )}
             </Panel>
 
             <Panel className="flex flex-col p-5">
-              <SectionTitle eyebrow="Favourites" title="Launch something" description="Deep links need debugging; keys work without it." />
+              <SectionTitle
+                eyebrow="Favourites"
+                title="Launch something"
+                description={
+                  tizenReady
+                    ? 'App launching on Samsung Tizen is not implemented yet. The keys still work.'
+                    : 'Deep links need debugging; keys work without it.'
+                }
+              />
               <div className="mt-3 flex-1 space-y-1.5">
                 {(state.settings?.favoriteApps ?? []).slice(0, 5).map((pkg) => (
                   <button
                     key={pkg}
                     type="button"
-                    className="flex w-full items-center gap-2.5 rounded-lg border border-[var(--line-soft)] bg-[var(--surface-2)] px-2.5 py-2 text-left transition-colors hover:bg-[#1c2028]"
+                    className="flex w-full items-center gap-2.5 rounded-[2px] border border-[var(--line-soft)] bg-[var(--surface-2)] px-2.5 py-2 text-left transition-colors hover:border-[var(--ink)] hover:bg-[var(--surface-3)]"
                     onClick={() => void actions.launchApp(pkg)}
-                    disabled={!textReady}
-                    title={textReady ? `Launch ${pkg}` : 'Requires an authorised debugging connection'}
+                    disabled={!appLaunchReady}
+                    title={appLaunchReady ? `Launch ${pkg}` : 'Requires an authorised debugging connection'}
                   >
                     <span className="grid h-7 w-7 flex-none place-items-center rounded-md bg-[var(--accent-soft)] text-[11px] font-semibold text-accent">
                       {pkg.split('.').slice(-1)[0]?.slice(0, 1).toUpperCase()}
@@ -251,7 +270,7 @@ export function Remote({ onNavigate }: { onNavigate: (view: ViewId) => void }) {
             <SectionTitle
               eyebrow="Advanced keys"
               title="Keys some TV apps ignore"
-              description="Android TV accepts these key codes, but whether the foreground app reacts is up to the app. They are grouped separately so the main pad stays honest."
+              description="The TV accepts these keys, but whether the foreground app reacts is up to the app. They are grouped separately so the main pad stays honest."
             />
             <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-8">
               {EXTRA_KEYS.map((item) => {
@@ -260,7 +279,7 @@ export function Remote({ onNavigate }: { onNavigate: (view: ViewId) => void }) {
                   <button
                     key={item.key}
                     type="button"
-                    className="flex h-[54px] flex-col items-center justify-center gap-1 rounded-lg border border-[var(--line-soft)] bg-[var(--surface-2)] text-muted transition-colors hover:bg-[#1c2028] hover:text-ink disabled:opacity-30"
+                    className="flex h-[54px] flex-col items-center justify-center gap-1 rounded-[2px] border border-[var(--line-soft)] bg-[var(--surface-2)] text-muted transition-colors hover:border-[var(--ink)] hover:bg-[var(--surface-3)] hover:text-ink disabled:opacity-30"
                     disabled={!remoteReady}
                     onClick={() => void actions.key(item.key)}
                     title={item.note}
@@ -278,13 +297,13 @@ export function Remote({ onNavigate }: { onNavigate: (view: ViewId) => void }) {
 
           {isActive && !remoteReady && (
             <InlineNote tone="warn" title="No remote transport">
-              The TV is not accepting key events right now. Reconnect from Devices; if the native remote service is unavailable, TellyMote can fall back to ADB key events when debugging is authorised.
+              The TV is not accepting key events right now. Reconnect from Devices; if the native remote service is unavailable, TellyMote can fall back to ADB key events when debugging is authorised (Android TV only).
             </InlineNote>
           )}
 
           {remoteReady && (
             <div className="flex items-center gap-2 text-[10.5px] text-faint">
-              <ShieldCheck size={12} className="text-ok/70" />
+              <ShieldCheck size={12} className="text-ok" />
               Keys travel directly from this laptop to the TV. No relay, no account, no telemetry.
             </div>
           )}

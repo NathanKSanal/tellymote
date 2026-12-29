@@ -27,16 +27,16 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[var(--ink)] pb-4">
       <div className="min-w-0">
-        <div className="eyebrow mb-2 flex items-center gap-2">
-          <span className="h-[3px] w-[14px] rounded-full bg-[var(--accent)]" style={{ boxShadow: '0 0 8px 0 var(--accent-glow)' }} aria-hidden />
+        <div className="eyebrow mb-2 flex items-center gap-2 text-ink">
+          <span className="h-[8px] w-[8px] flex-none bg-[var(--accent)]" aria-hidden />
           {eyebrow}
         </div>
-        <h1 className="display text-[27px] font-semibold leading-[1.05] text-ink">{title}</h1>
-        {description && <p className="mt-1.5 max-w-[72ch] text-[12.5px] leading-relaxed text-muted">{description}</p>}
+        <h1 className="display text-[34px] font-bold leading-[0.95] tracking-[-0.025em] text-ink">{title}</h1>
+        {description && <p className="mt-2 max-w-[72ch] text-[12.5px] leading-relaxed text-muted">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2 pb-0.5">{actions}</div>}
     </div>
   );
 }
@@ -57,8 +57,13 @@ export function SectionTitle({
   return (
     <div className={cx('flex items-start justify-between gap-6', className)}>
       <div className="min-w-0">
-        {eyebrow && <div className="eyebrow mb-1.5">{eyebrow}</div>}
-        <h2 className="display text-[16px] font-semibold leading-tight text-ink">{title}</h2>
+        {eyebrow && (
+          <div className="eyebrow mb-1.5 flex items-center gap-1.5">
+            <span className="h-[6px] w-[6px] flex-none bg-[var(--accent)]" aria-hidden />
+            {eyebrow}
+          </div>
+        )}
+        <h2 className="display text-[17px] font-bold leading-tight text-ink">{title}</h2>
         {description && <p className="mt-1 max-w-[66ch] text-[11.5px] leading-relaxed text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-none items-center gap-2">{actions}</div>}
@@ -145,7 +150,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cx('flex flex-col items-center justify-center text-center', compact ? 'py-10' : 'py-20')}>
-      <div className="mb-3 grid h-10 w-10 place-items-center rounded-lg border border-[var(--line)] bg-[var(--surface-2)] text-muted">
+      <div className="mb-3 grid h-10 w-10 place-items-center rounded-[2px] border border-[var(--ink)] bg-[var(--surface-2)] text-muted">
         {icon}
       </div>
       <div className="text-[14px] font-semibold text-ink">{title}</div>
@@ -166,16 +171,16 @@ export function InlineNote({
 }) {
   const palette = {
     info: 'border-[var(--line)] bg-[var(--surface-2)] text-muted',
-    warn: 'border-warn/25 bg-warn/[0.06] text-[#e8cf9a]',
-    error: 'border-bad/25 bg-bad/[0.06] text-[#ffc0c0]',
-    ok: 'border-ok/25 bg-ok/[0.06] text-[#a9e9cd]',
+    warn: 'border-warn/55 bg-warn/[0.07] text-[#6d4700]',
+    error: 'border-bad/55 bg-bad/[0.07] text-[#851d16]',
+    ok: 'border-ok/55 bg-ok/[0.07] text-[#135c39]',
   }[tone];
   const Icon = tone === 'error' || tone === 'warn' ? AlertTriangle : tone === 'ok' ? Check : AlertTriangle;
   return (
-    <div className={cx('flex gap-3 rounded-lg border px-3.5 py-3 text-[12px] leading-relaxed', palette)}>
+    <div className={cx('flex gap-3 rounded-[2px] border px-3.5 py-3 text-[12px] leading-relaxed', palette)}>
       <Icon size={14} className="mt-0.5 flex-none" aria-hidden />
       <div>
-        {title && <div className="mb-0.5 font-semibold text-ink/90">{title}</div>}
+        {title && <div className="mb-0.5 font-semibold text-ink">{title}</div>}
         {children}
       </div>
     </div>
@@ -349,11 +354,11 @@ export function SignalChain({
     <div className={cx('flex items-stretch', className)}>
       {nodes.map((node, index) => (
         <Fragment key={node.label}>
-          <div className="min-w-0 flex-1 rounded-lg border border-[var(--line-soft)] bg-[linear-gradient(180deg,#1a1e28_0%,#141821_100%)] px-3 py-2.5 shadow-[0_1px_0_var(--edge-top)_inset]">
-            <div className="eyebrow text-[9.5px]">{node.label}</div>
+          <div className="min-w-0 flex-1 rounded-[2px] border border-[var(--line)] bg-[#fbfaf6] px-3 py-2.5">
+            <div className="eyebrow text-[9px]">{node.label}</div>
             <div className="mt-1 flex items-center gap-1.5">
               <span className={cx('dot flex-none', active && node.tone !== 'idle' ? 'dot-live' : '', tone(node.tone))} aria-hidden />
-              <span className="mono truncate text-[10.5px] text-ink/90">{node.value}</span>
+              <span className="mono truncate text-[10.5px] font-semibold text-ink">{node.value}</span>
             </div>
           </div>
           {index < nodes.length - 1 && (

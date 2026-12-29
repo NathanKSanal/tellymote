@@ -12,6 +12,9 @@ export const PORT_ATV_PAIRING = 6467;
 export const PORT_ADB = 5555;
 export const PORT_CAST = 8009;
 export const PORT_ROKU = 8060;
+/** Samsung Tizen: 8001 is the REST API, 8002 is the remote WebSocket. */
+export const PORT_TIZEN_REST = 8001;
+export const PORT_TIZEN_WS = 8002;
 
 const TV_VENDOR =
   /xiaomi|google|sony|tcl|hisense|philips|sharp|panasonic|lg electronics|samsung|vizio|skyworth|changhong|haier|nvidia|amlogic|oneplus|realme|toshiba|jvc|grundig|telefunken/i;
@@ -54,6 +57,7 @@ function protocolList(ports: Set<number>): DeviceProtocol[] {
   if (ports.has(PORT_ADB)) protocols.push('adb');
   if (ports.has(PORT_CAST)) protocols.push('cast');
   if (ports.has(PORT_ROKU)) protocols.push('roku-ecp');
+  if (ports.has(PORT_TIZEN_WS)) protocols.push('tizen-remote');
   return protocols;
 }
 
@@ -69,7 +73,14 @@ function pickName(candidate: Candidate): { name: string; model?: string; manufac
     (atv ? atv.instance.split('.')[0] : undefined) ??
     (candidate.manual ? candidate.host : `TV at ${candidate.host}`);
   const model = upnp?.modelName ?? cast?.txt.md ?? atv?.txt.md;
-  const manufacturer = upnp?.manufacturer ?? (cast?.txt.mf || undefined) ?? (atv?.txt.mf || undefined);
+  const samsungHint =
+    candidate.ports.has(PORT_TIZEN_WS) ||
+    /samsung|tizen/i.test(`${candidate.ssdp?.server ?? ''} ${candidate.ssdp?.st ?? ''} ${candidate.ssdp?.usn ?? ''}`);
+  const manufacturer =
+    upnp?.manufacturer ??
+    (cast?.txt.mf || undefined) ??
+    (atv?.txt.mf || undefined) ??
+    (samsungHint ? 'Samsung' : undefined);
   const serial = upnp?.serialNumber ?? cast?.txt.id ?? undefined;
   const firmware = upnp?.firmwareVersion;
   return { name, model, manufacturer, firmware, serial };
@@ -79,6 +90,7 @@ function shouldInclude(candidate: Candidate): boolean {
   if (candidate.manual || candidate.saved || candidate.simulated) return true;
   if (candidate.ports.has(PORT_ATV_REMOTE) || candidate.ports.has(PORT_ATV_PAIRING)) return true;
   if (candidate.ports.has(PORT_ROKU)) return true;
+  if (candidate.ports.has(PORT_TIZEN_WS)) return true;
   const { model, manufacturer } = pickName(candidate);
   if (candidate.ssdp?.description?.deviceType?.includes('MediaRenderer') && isTvLike(`${model} ${manufacturer}`)) return true;
   if (isTvLike(`${model} ${manufacturer}`)) return true;
@@ -96,6 +108,7 @@ function buildDevice(candidate: Candidate, manual?: { name?: string }): Discover
     candidate.ports.has(PORT_ADB),
     candidate.ports.has(PORT_CAST),
     candidate.ports.has(PORT_ROKU),
+    candidate.ports.has(PORT_TIZEN_WS),
   );
   const id = info.serial ? `serial:${info.serial}` : candidate.mac ? `mac:${candidate.mac}` : `host:${candidate.host}`;
   return {
@@ -211,7 +224,7 @@ export class DiscoveryService {
     });
 
     const activeProbe = options.activeProbe !== false;
-    const ports = [PORT_ATV_REMOTE, PORT_ADB, PORT_CAST, PORT_ROKU];
+    const ports = [PORT_ATV_REMOTE, PORT_ADB, PORT_CAST, PORT_ROKU, PORT_TIZEN_WS];
 
     const [ssdpResult, mdnsResult, sweepResult, arpEntries] = await Promise.all([
       ssdpRun(Math.min(timeoutMs, 2800)).catch((err: Error) => {

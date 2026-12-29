@@ -113,7 +113,7 @@ describe('DiscoveryService', () => {
     expect(devices).toHaveLength(1);
     expect(devices[0].host).toBe('192.168.0.60');
     expect(devices[0].source).toBe('manual');
-    expect(devices[0].protocols).toEqual(['atv-remote-v2', 'adb', 'cast', 'roku-ecp']);
+    expect(devices[0].protocols).toEqual(['atv-remote-v2', 'adb', 'cast', 'roku-ecp', 'tizen-remote']);
     expect(devices[0].capabilities.remote.state).toBe('supported');
     expect(devices[0].capabilities.adb.state).toBe('conditional');
     expect(status.errors).toEqual([]);

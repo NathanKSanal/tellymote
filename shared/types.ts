@@ -34,7 +34,7 @@ export interface Capabilities {
   receiverInstall: Capability;
 }
 
-export type DeviceProtocol = 'atv-remote-v2' | 'atv-remote-v1' | 'adb' | 'cast' | 'roku-ecp' | 'upnp' | 'mock';
+export type DeviceProtocol = 'atv-remote-v2' | 'atv-remote-v1' | 'adb' | 'cast' | 'roku-ecp' | 'tizen-remote' | 'upnp' | 'mock';
 
 export interface DiscoveredDevice {
   /** Stable identity: hardware serial/fingerprint when known, otherwise a host-derived key. */
@@ -75,7 +75,7 @@ export interface ConnectionState {
   phase: ConnectionPhase;
   deviceId: string | null;
   /** Which transports are live for the active device. */
-  remoteTransport: 'atv-v2' | 'roku' | 'adb' | 'none';
+  remoteTransport: 'atv-v2' | 'tizen' | 'roku' | 'adb' | 'none';
   captureTransport: 'adb-h264' | 'adb-png' | 'none';
   since: number;
   error: AppError | null;
@@ -150,7 +150,7 @@ export interface CommandResult {
   ok: boolean;
   /** Round-trip time in milliseconds measured for this command. */
   rttMs?: number;
-  transport: 'atv-v2' | 'roku' | 'adb' | 'mock';
+  transport: 'atv-v2' | 'tizen' | 'roku' | 'adb' | 'mock';
   error?: AppError;
   /** Set when the command was delivered but the TV may not act on it (e.g. power over ADB). */
   note?: string;
@@ -181,7 +181,7 @@ export interface ScanStatus {
 export interface PairingPrompt {
   deviceId: string;
   deviceName: string;
-  kind: 'atv' | 'adb';
+  kind: 'atv' | 'adb' | 'tizen';
   /** Six hex characters for ATV, or ADB RSA fingerprint for adb. */
   codeLength: number;
   instructions: string;

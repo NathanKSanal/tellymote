@@ -78,6 +78,21 @@ describe('protocol-derived capability updates', () => {
     expect(caps.remote.detail).toMatch(/No supported control protocol/);
   });
 
+  it('describes Samsung Tizen as remote-only, with no screen capture or app launching yet', () => {
+    const caps = withRemoteSupport(unknownCapabilities(), false, false, false, false, true);
+    expect(caps.remote.state).toBe('supported');
+    expect(caps.remote.detail).toContain('8002');
+    expect(caps.volume.state).toBe('supported');
+    expect(caps.mute.state).toBe('supported');
+    expect(caps.mediaTransport.state).toBe('supported');
+    expect(caps.channelKeys.state).toBe('supported');
+    expect(caps.keyboardText.state).toBe('conditional');
+    expect(caps.screenCapture.state).toBe('unsupported');
+    expect(caps.continuousStream.state).toBe('unsupported');
+    expect(caps.appList.state).toBe('unsupported');
+    expect(caps.appLaunch.state).toBe('unsupported');
+  });
+
   it('never destroys a verified fact learned from the device', () => {
     const base = unknownCapabilities();
     base.remote = cap('verified', 'Key presses accepted on this TV.', 'measured');
